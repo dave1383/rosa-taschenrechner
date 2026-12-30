@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<title>Rosa Taschenrechner</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="Rechner">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ffc4dc">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<style>
+@font-face{font-family:Fredoka;src:url(fredoka.woff2) format("woff2");font-weight:300 700}
+:root{--bg:#ffc4dc;--panel:#ffe3ee;--key:#fff5f9;--soft:#ff9fc6;--hot:#d92573;--deep:#9c0f4f;--ink:#560a30}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:light;background:var(--bg);color:var(--ink);font:500 17px/1.4 Fredoka,ui-rounded,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid var(--ink);outline-offset:2px}
+main{height:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+aside{background:var(--panel);border-radius:32px;padding:20px;display:flex;flex-direction:column;min-height:0}
+header{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+h1{margin:0;font-size:24px;font-weight:600}
+#clear{min-height:44px;padding:0 12px;color:var(--deep);border-radius:14px}
+#clear[hidden]{display:none}
+#log{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:4px;-webkit-overflow-scrolling:touch}
+#log p{margin:8px 0;color:#7d2a53}
+#log button{flex:none;text-align:right;padding:10px 12px;border-radius:18px}
+#log button:active{background:var(--soft)}
+#log span,#log b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#log span{font-size:16px;color:#7d2a53}
+#log b{font-size:25px;font-weight:600}
+</style>
+<aside aria-label="Verlauf">
+<header><h1>Verlauf</h1><button id="clear" hidden>Löschen</button></header>
+<div id="log"></div>
+</aside>
+<style>
+section{display:grid;grid-template-rows:minmax(110px,1fr) minmax(0,3.6fr);gap:16px;min-height:0}
+#screen{display:flex;flex-direction:column;justify-content:flex-end;text-align:right;padding:0 12px;overflow:hidden}
+#sub{font-size:clamp(20px,3vw,30px);line-height:1.3;color:#7d2a53;min-height:1.3em;white-space:nowrap;overflow:hidden}
+#out{font-weight:500;font-size:88px;line-height:1.15;white-space:nowrap;overflow-x:auto;scrollbar-width:none;font-variant-numeric:tabular-nums}
+#keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:.72fr repeat(5,minmax(0,1fr));gap:clamp(8px,1.4vmin,14px);min-height:0}
+#keys button{border-radius:clamp(18px,3.4vmin,32px);background:var(--key);font-size:clamp(24px,4.4vmin,42px);line-height:1;padding:0;box-shadow:0 5px 0 #f192ba;transition:transform .08s,box-shadow .08s}
+#keys .f{background:var(--soft);box-shadow:0 5px 0 #e8699f}
+#keys .o{background:var(--hot);color:#fff;box-shadow:0 5px 0 var(--deep)}
+#keys .e{background:var(--deep);color:#fff;box-shadow:0 5px 0 var(--ink)}
+#keys button:active,#keys button.on{transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
+@media(orientation:portrait),(max-width:700px){
+main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px}
+aside{padding:8px 16px 12px;border-radius:26px}
+h1{font-size:20px}
+#log{flex-direction:row;overflow-x:auto;min-height:72px;align-items:center}
+#log button{max-width:70%;background:var(--key)}
+section{grid-template-rows:minmax(100px,1fr) minmax(0,3.2fr)}
+}
+@media(max-height:560px){#keys{gap:7px}section{grid-template-rows:minmax(76px,1fr) minmax(0,3.6fr);gap:8px}}
+</style>
+<section aria-label="Taschenrechner">
+<div id="screen"><div id="sub"></div><div id="out" role="status">0</div></div>
+<div id="keys"></div>
+</section>
+</main>
+<script>
+{
+/*calc*/
+const NUM='(?:\\d+\\.?\\d*|\\.\\d+)(?:e-?\\d+)?';
+// "~" = Vorzeichen einer Zahl, "−" = Rechenzeichen
+function calc(s){
+  s=s.replace(/[+−×÷(√]+$/,'');
+  if(!s)return null;
+  const t=s.match(new RegExp('~?'+NUM+'|[+−×÷()√²%]','g'));let i=0;
+  const sum=()=>{let a=term().v;while(t[i]==='+'||t[i]==='−'){const g=t[i++]==='+'?1:-1,b=term();a+=g*(b.p?a*b.v:b.v)}return a};
+  const term=()=>{let r=unary();while(t[i]==='×'||t[i]==='÷'){const o=t[i++],b=unary().v;r={v:o==='×'?r.v*b:b===0?NaN:r.v/b}}return r};
+  const unary=()=>{if(t[i]==='−'){i++;return{v:-unary().v}}return post()};
+  const post=()=>{let r={v:atom()};while(t[i]==='²'||t[i]==='%')r=t[i++]==='²'?{v:r.v*r.v}:{v:r.v/100,p:true};return r};
+  const atom=()=>{const x=t[i++];
+    if(x==='√')return Math.sqrt(atom());
+    if(x==='('){const v=sum();if(t[i]===')')i++;return v}
+    return Number(x.replace('~','-'))};
+  const v=sum();
+  return Number.isFinite(v)?Number(v.toPrecision(12))+0:NaN;
+}
+const store=v=>String(v).replace('e+','e').replace(/^-/,'~');
+const group=n=>{const[m,x]=n.split('e'),[a,b]=m.split('.');return a.replace(/\B(?=(\d{3})+$)/g,'’')+(b===undefined?'':'.'+b)+(x?' × 10^'+x:'')};
+const show=s=>s.replace(new RegExp('(~?)('+NUM+')(²?)','g'),(m,g,n,q,at)=>g?(at||q?'(−'+group(n)+')'+q:'−'+group(n)):group(n)+q).replace(/([+−×÷])/g,(m,c,at)=>at?' '+c+' ':c).replace(/\( − /g,'(−').replace(/\(− /g,'(−').replace(/ {2,}/g,' ');
+function press(st,k){
+  let{e,done}=st;const val=/[\d.)²%]$/;
+  if(k==='AC')return{e:'',done:false,top:''};
+  if(k==='⌫')return{e:done?'':e.replace(/(e-?\d+|~?.)$/,''),done:false,top:''};
+  if(k==='='){const v=calc(e);if(v===null||done)return st;
+    if(Number.isNaN(v))return{e:'',done:false,top:e,err:true};
+    return{e:store(v),done:true,top:e,add:/[+−×÷√²%(]/.test(e)}}
+  if(done&&/^[\d.(√]$/.test(k))e='';
+  const last=(e.match(new RegExp('(~?)('+NUM+')$'))||[]);
+  if(/^\d$/.test(k)){
+    if(/[)²%]$/.test(e))e+='×';
+    if(last[2]==='0'&&e)e=e.slice(0,-1);
+    if(!e||!last[2]||last[2].replace(/\D/g,'').length<15)e+=k;
+  }else if(k==='.'){
+    if(!e||!last[2])e+=(/[)²%]$/.test(e)?'×':'')+'0.';
+    else if(!/[.e]/.test(last[2]))e+='.';
+  }else if(k==='±'){
+    if(last[2])e=e.slice(0,-last[0].length)+(last[1]?'':'~')+last[2];
+  }else if(/[+−×÷]/.test(k)){
+    if(!e)e=k==='−'?'−':'0'+k;
+    else if(val.test(e))e+=k;
+    else if(/[(√]$/.test(e)){if(k==='−'&&e.endsWith('('))e+=k}
+    else if(e==='−'||e.endsWith('(−')){}
+    else e=e.slice(0,-1)+k;
+  }else if(k==='('||k==='√')e+=(val.test(e)?'×':'')+k;
+  else if(k===')'){if(val.test(e)&&e.split('(').length>e.split(')').length)e+=k}
+  else if(val.test(e))e+=k;
+  return{e,done:false,top:''};
+}
+/*end*/
+const $=i=>document.getElementById(i),KEY='rosa-rechner';
+const K=[['(','f','Klammer auf'],[')','f','Klammer zu'],['√','f','Wurzel'],['²','f','Quadrat','x²'],['AC','f','Alles löschen'],['±','f','Vorzeichen wechseln'],['%','f','Prozent'],['÷','o','geteilt durch'],['7'],['8'],['9'],['×','o','mal'],['4'],['5'],['6'],['−','o','minus'],['1'],['2'],['3'],['+','o','plus'],['0'],['.','','Komma'],['⌫','','Letzte Eingabe löschen'],['=','e','ist gleich']];
+$('keys').innerHTML=K.map(([k,c='',l=k,t=k])=>`<button data-k="${k}" class="${c}" aria-label="${l}">${t}</button>`).join('');
+let s={e:'',done:false,top:''},log=[];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({s,log}))}catch{}};
+const load=d=>{if(d&&d.s&&typeof d.s.e==='string'&&Array.isArray(d.log)){s=d.s;log=d.log}};
+const fit=()=>{const o=$('out'),h=$('screen').clientHeight;let z=Math.min(112,Math.max(34,(h-44)/1.2));o.style.fontSize=z+'px';
+  if(o.scrollWidth>o.clientWidth)o.style.fontSize=Math.max(30,z*o.clientWidth/o.scrollWidth*.98)+'px';o.scrollLeft=o.scrollWidth};
+const draw=()=>{
+  $('out').textContent=s.err?'Geht nicht':show(s.e)||'0';
+  let sub='';
+  if(s.top)sub=show(s.top)+(s.err?'':' =');
+  else if(/[+−×÷√²%]/.test(s.e)){const v=calc(s.e);if(v!==null&&!Number.isNaN(v))sub='= '+show(store(v))}
+  $('sub').textContent=sub;fit()};
+const drawLog=()=>{
+  $('clear').hidden=!log.length;$('log').replaceChildren();
+  if(!log.length){const p=document.createElement('p');p.textContent='Deine Rechnungen erscheinen hier. Antippen übernimmt das Resultat.';$('log').append(p)}
+  log.forEach((r,i)=>{const b=document.createElement('button'),x=document.createElement('span'),y=document.createElement('b');b.dataset.i=i;x.textContent=show(r.q);y.textContent=show(r.r);b.append(x,y);$('log').append(b)})};
+const go=k=>{s=press(s,k);if(s.add){log.unshift({q:s.top,r:s.e});log=log.slice(0,50);s.add=false;drawLog();$('log').scrollTo(0,0)}draw();save()};
+$('keys').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)go(b.dataset.k)});
+$('log').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const r=log[b.dataset.i].r;
+  if(s.done||!s.e||/[\d.)²%]$/.test(s.e))s={e:r,done:true,top:''};else s={e:s.e+r,done:false,top:''};draw();save()});
+$('clear').addEventListener('click',()=>{log=[];drawLog();save()});
+const map={'*':'×','/':'÷','-':'−',',':'.',Enter:'=',Backspace:'⌫',Escape:'AC',Delete:'AC'};
+addEventListener('keydown',ev=>{if(ev.metaKey||ev.ctrlKey||ev.altKey)return;const k=map[ev.key]||ev.key,b=[...$('keys').children].find(b=>b.dataset.k===k);if(!b)return;ev.preventDefault();b.classList.add('on');setTimeout(()=>b.classList.remove('on'),110);go(k)});
+const ro=new ResizeObserver(fit);ro.observe($('screen'));
+document.fonts?.ready.then(fit);
+try{load(JSON.parse(localStorage.getItem(KEY)))}catch{}
+const start=d=>{load(d);drawLog();draw()};
+start();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

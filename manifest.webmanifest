@@ -1,0 +1,17 @@
+{
+ "name": "Rosa Taschenrechner",
+ "short_name": "Rechner",
+ "lang": "de-CH",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#ffc4dc",
+ "theme_color": "#ffc4dc",
+ "icons": [
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
